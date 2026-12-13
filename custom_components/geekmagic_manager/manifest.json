@@ -1,0 +1,23 @@
+{
+  "domain": "geekmagic_manager",
+  "name": "GeekMagic Manager",
+  "after_dependencies": [
+    "frontend",
+    "panel_custom",
+    "recorder"
+  ],
+  "codeowners": [
+    "@ndabar"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/ndabar/geekmagic_manager",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ndabar/geekmagic_manager/issues",
+  "requirements": [
+    "blitz-py==0.8.1"
+  ],
+  "version": "0.2.1"
+}

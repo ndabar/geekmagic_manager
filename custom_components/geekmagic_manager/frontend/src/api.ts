@@ -1,0 +1,122 @@
+/** Typed calls to the integration's websocket API and HA services. */
+import type {
+  DeviceConfig,
+  GeekMagicConfig,
+  HomeAssistant,
+  PreviewResponse,
+  ViewConfig,
+} from "./types";
+
+export type ViewDraft = Pick<ViewConfig, "layout" | "theme" | "widgets">;
+
+export class GeekMagicApi {
+  constructor(private readonly hass: () => HomeAssistant) {}
+
+  private send<T>(message: Record<string, unknown> & { type: string }): Promise<T> {
+    return this.hass().connection.sendMessagePromise<T>(message);
+  }
+
+  config(): Promise<GeekMagicConfig> {
+    return this.send({ type: "geekmagic_manager/config" });
+  }
+
+  async views(): Promise<ViewConfig[]> {
+    return (await this.send<{ views: ViewConfig[] }>({ type: "geekmagic_manager/views/list" })).views;
+  }
+
+  async devices(): Promise<DeviceConfig[]> {
+    return (await this.send<{ devices: DeviceConfig[] }>({ type: "geekmagic_manager/devices/list" }))
+      .devices;
+  }
+
+  async createView(name: string): Promise<ViewConfig> {
+    const result = await this.send<{ view: ViewConfig }>({
+      type: "geekmagic_manager/views/create",
+      name,
+      layout: "grid_2x2",
+      theme: "watchos",
+      widgets: [],
+    });
+    return result.view;
+  }
+
+  updateView(view: ViewConfig): Promise<unknown> {
+    return this.send({
+      type: "geekmagic_manager/views/update",
+      view_id: view.id,
+      name: view.name,
+      layout: view.layout,
+      theme: view.theme,
+      widgets: view.widgets,
+    });
+  }
+
+  deleteView(viewId: string): Promise<unknown> {
+    return this.send({ type: "geekmagic_manager/views/delete", view_id: viewId });
+  }
+
+  async duplicateView(viewId: string): Promise<ViewConfig> {
+    return (
+      await this.send<{ view: ViewConfig }>({ type: "geekmagic_manager/views/duplicate", view_id: viewId })
+    ).view;
+  }
+
+  assignViews(entryId: string, viewIds: string[]): Promise<unknown> {
+    return this.send({
+      type: "geekmagic_manager/devices/assign_views",
+      entry_id: entryId,
+      view_ids: viewIds,
+    });
+  }
+
+  /** Include a view in View Cycling (``cycle``) or skip it. */
+  setViewCycling(entryId: string, viewId: string, cycle: boolean): Promise<{ skipped_views: string[] }> {
+    return this.send({
+      type: "geekmagic_manager/devices/set_view_cycling",
+      entry_id: entryId,
+      view_id: viewId,
+      cycle,
+    });
+  }
+
+  showView(entryId: string, viewId: string): Promise<unknown> {
+    return this.send({ type: "geekmagic_manager/devices/show_view", entry_id: entryId, view_id: viewId });
+  }
+
+  /**
+   * The view as the device shows it; ``animate`` plays an animated view (a
+   * GIF). ``problems`` also says what is wrong with each cell: for the
+   * editor's preview only, as the checks lay HTML cells out again.
+   */
+  render(view: ViewDraft, { animate = false, problems = false } = {}): Promise<PreviewResponse> {
+    return this.send({
+      type: "geekmagic_manager/preview/render",
+      view_config: { layout: view.layout, theme: view.theme, widgets: view.widgets },
+      ...(animate ? { animate: true } : {}),
+      ...(problems ? { problems: true } : {}),
+    });
+  }
+
+  callService(domain: string, service: string, data: Record<string, unknown>): Promise<unknown> {
+    return this.hass().callService(domain, service, data);
+  }
+}
+
+/** Run ``tasks`` with at most ``limit`` in flight. */
+export async function limited<T>(
+  items: T[],
+  limit: number,
+  task: (item: T) => Promise<void>
+): Promise<void> {
+  const queue = [...items];
+  const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) await task(queue.shift() as T);
+  });
+  await Promise.all(workers);
+}
+
+export const pngUrl = (base64: string) => `data:image/png;base64,${base64}`;
+
+/** A preview as a data URL, in whatever format it came (PNG or GIF). */
+export const imageUrl = (preview: Pick<PreviewResponse, "image" | "content_type">) =>
+  `data:${preview.content_type};base64,${preview.image}`;

@@ -1,0 +1,170 @@
+[project]
+name = "geekmagic-hacs"
+version = "1.0.0"
+description = "Home Assistant custom integration for GeekMagic displays"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+authors = [{ name = "Adrien Brault" }]
+dependencies = [
+    "pillow>=10.0.0",
+    "aiohttp>=3.8.0",
+    "blitz-py==0.8.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-aiohttp>=1.0.0",
+    "pytest-cov>=4.0.0",
+    "homeassistant>=2024.10.0",
+    "ruff>=0.8.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["custom_components/geekmagic_manager"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-aiohttp>=1.0.0",
+    "pytest-cov>=4.0.0",
+    "pytest-xdist>=3.6.0",
+    "pytest-homeassistant-custom-component>=0.13.0",
+    "ruff>=0.8.0",
+    "homeassistant>=2024.10.0",
+    "voluptuous>=0.13.0",
+    "ty>=0.0.1a7",
+    "pre-commit>=4.0.0",
+    # HA 2026.5's camera component imports turbojpeg unconditionally;
+    # required at test-collection time because the integration touches camera.
+    "PyTurboJPEG>=1.7.0",
+    # Cores before 2025.6 import the conversation integration from
+    # homeassistant.helpers.llm (tests/ai/); Python 3.12 still
+    # resolves one of them.
+    "hassil>=2.0.5,<3; python_version < '3.13'",
+    "home-assistant-intents>=2024.12.9,<2025.2; python_version < '3.13'",
+    "blitz-py==0.8.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "A",     # flake8-builtins
+    "ASYNC", # flake8-async
+    "B",     # flake8-bugbear
+    "C4",    # flake8-comprehensions
+    "DTZ",   # flake8-datetimez
+    "E",     # pycodestyle errors
+    "F",     # pyflakes
+    "FA",    # flake8-future-annotations
+    "FLY",   # flynt
+    "FURB",  # refurb
+    "I",     # isort
+    "ICN",   # flake8-import-conventions
+    "INT",   # flake8-gettext
+    "LOG",   # flake8-logging
+    "N",     # pep8-naming
+    "PERF",  # perflint
+    "PGH",   # pygrep-hooks
+    "PIE",   # flake8-pie
+    "PL",    # pylint
+    "PT",    # flake8-pytest-style
+    "PTH",   # flake8-use-pathlib
+    "PYI",   # flake8-pyi
+    "Q",     # flake8-quotes
+    "RET",   # flake8-return
+    "RSE",   # flake8-raise
+    "RUF",   # ruff-specific
+    "S",     # flake8-bandit (security)
+    "SIM",   # flake8-simplify
+    "SLF",   # flake8-self
+    "SLOT",  # flake8-slots
+    "T10",   # flake8-debugger
+    "TCH",   # flake8-type-checking
+    "TID",   # flake8-tidy-imports
+    "TRY",   # tryceratops
+    "UP",    # pyupgrade
+    "W",     # pycodestyle warnings
+    "YTT",   # flake8-2020
+]
+ignore = [
+    "PLR0912", # too-many-branches (icon drawing dispatch)
+    "PLR0913", # too-many-arguments
+    "PLR0915", # too-many-statements (icon drawing, sample generators)
+    "PLR2004", # magic-value-comparison
+    "S101",    # assert (used in tests)
+    "TC001",   # type-checking imports (HA uses at runtime)
+    "TC002",   # type-checking imports (HA uses at runtime)
+    "TID252",  # relative imports from parent (common in HA integrations)
+    "TRY003",  # raise-vanilla-args
+]
+
+[tool.ruff.lint.per-file-ignores]
+".claude/skills/**/*.py" = [
+    "PLC0415", # lazy imports for optional heavy deps (playwright)
+    "SLF001",  # same-module access to crawler internals from route closures
+    "PLR0911", # sequential type-dispatch returns (schema_of) read fine
+    "S603",    # subprocess with a fixed command (one-time chromium install)
+]
+"scripts/screenshot_panel.py" = [
+    "PLC0415", # playwright is a PEP 723 dep, imported lazily
+    "S603",    # subprocess with a fixed command (one-time chromium install)
+]
+"tests/**/*.py" = [
+    "PLC0415", # imports in fixtures
+    "PT018",   # compound assertions OK in tests
+    "S101",    # assert allowed in tests
+    "SLF001",  # private member access in tests
+    "PLR2004", # magic values in tests
+]
+"scripts/**/*.py" = [
+    "PLC0415", # inline imports for local imports
+]
+"custom_components/geekmagic_manager/widgets/_flex.py" = [
+    "SLF001", # intra-class access between Node instances is fine
+]
+"custom_components/geekmagic_manager/widgets/component_helpers.py" = [
+    "N802", # PascalCase for component factory functions (React-style)
+]
+"custom_components/geekmagic_manager/widgets/camera.py" = [
+    "PLC0415", # inline import to avoid circular dependency
+]
+"custom_components/geekmagic_manager/panel.py" = [
+    "PLC0415", # inline imports for optional HA components (panel_custom, frontend)
+]
+"custom_components/geekmagic_manager/coordinator.py" = [
+    "PLC0415", # inline imports for optional HA components (camera, recorder)
+]
+"custom_components/geekmagic_manager/websocket.py" = [
+    "PLC0415", # inline imports to avoid circular imports
+]
+"custom_components/geekmagic_manager/render_context.py" = [
+    "PLC0415", # inline imports to avoid circular dependencies
+]
+"custom_components/geekmagic_manager/renderer.py" = [
+    "PLC0415", # inline imports for lazy loading
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["custom_components.geekmagic_manager"]
+
+[tool.coverage.run]
+source = ["custom_components/geekmagic_manager"]
+
+[tool.ty.environment]
+python-version = "3.12"

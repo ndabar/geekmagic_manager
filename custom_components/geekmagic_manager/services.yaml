@@ -1,0 +1,198 @@
+notify:
+  name: Show Notification
+  description: Shows a temporary notification on the display.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic device(s) to show the notification on.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+    message:
+      name: Message
+      description: The notification text. If omitted, the image/icon will be fullscreen.
+      required: false
+      selector:
+        text:
+    icon:
+      name: Icon
+      description: Icon to display (e.g. mdi:bell).
+      required: false
+      selector:
+        icon:
+    image:
+      name: Image Entity
+      description: Home Assistant entity to use for the image (e.g., camera.front_door, image.last_person, or media_player.spotify).
+      required: false
+      selector:
+        entity: {}
+    image_url:
+      name: Image URL or Path
+      description: Picture to show instead of an entity, as an http(s) URL or a file under the config folder's www/ directory (e.g. /local/alarm.png or www/alarm.png). Takes precedence over Image Entity. Animated GIFs show their first frame.
+      required: false
+      selector:
+        text:
+    duration:
+      name: Duration
+      description: How long to show the notification in seconds (default 10).
+      required: false
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 300
+          unit_of_measurement: seconds
+    theme:
+      name: Theme
+      description: Visual theme for the notification (default Classic).
+      required: false
+      selector:
+        select:
+          options:
+            - classic
+            - minimal
+            - neon
+            - retro
+            - soft
+            - ocean
+            - sunset
+            - forest
+            - light
+            - candy
+add_view_to_rotation:
+  name: Add View to Rotation
+  description: Adds a view to the rotation of one or more GeekMagic displays.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic device(s) whose rotation should include the view.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+          multiple: true
+    view:
+      name: View
+      description: The view name shown in the rotation list, or its view ID.
+      required: true
+      selector:
+        text:
+remove_view_from_rotation:
+  name: Remove View from Rotation
+  description: Removes a view from the rotation of one or more GeekMagic displays.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic device(s) whose rotation should no longer include the view.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+          multiple: true
+    view:
+      name: View
+      description: The view name shown in the rotation list, or its view ID.
+      required: true
+      selector:
+        text:
+
+show_view:
+  name: Show View
+  description: Shows one of the display's views now. With a duration, the display goes back to what it showed before once the time is up, and View Cycling waits meanwhile.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic display(s) to show the view on.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+    view:
+      name: View
+      description: The view's name, as in the panel (not case sensitive). It must be assigned to the display; it may be one View Cycling skips.
+      required: true
+      example: Shower
+      selector:
+        text:
+    duration:
+      name: Duration
+      description: How long to show it before going back. Leave it out to show the view until something else changes it, like the Display select does.
+      required: false
+      selector:
+        duration:
+
+set_view_cycling:
+  name: Set View Cycling for a View
+  description: Includes views in View Cycling or skips them. A skipped view stays on the display, and the Display select and Show View can still show it.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic display(s) to change.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+    view:
+      name: View
+      description: The view's name, as in the panel (not case sensitive), or a list of names.
+      required: true
+      example: Car charging
+      selector:
+        text:
+    cycle:
+      name: Cycle
+      description: On to include the views in View Cycling, off to skip them.
+      required: true
+      selector:
+        boolean:
+
+backup_settings:
+  name: Back up settings
+  description: Saves a display's settings (what it reports, this integration's options for it, and night mode) to a JSON file in the geekmagic_manager_backups folder of your Home Assistant configuration.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic display(s) to back up.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+
+restore_settings:
+  name: Restore settings
+  description: Restores a display from a backup file made by Back up settings. Brightness, night mode and this integration's options are restored.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic display to restore.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+    file:
+      name: File
+      description: The backup's file name, as in the geekmagic_manager_backups folder. Leave it out to use the display's newest backup. A safety backup of the current state is saved first.
+      required: false
+      example: living_room_20261212_221500.json
+      selector:
+        text:
+
+upload_firmware:
+  name: Upload firmware (experimental)
+  description: Flashes a firmware .bin from your Home Assistant configuration folder onto an SmallTV Ultra with stock firmware. A wrong or interrupted firmware can leave the display unusable. Turn on the display's "Firmware update armed" switch first (it is hidden by default and switches itself off after one attempt); a safety backup is saved before the upload.
+  fields:
+    device_id:
+      name: Device
+      description: The GeekMagic display to flash.
+      required: true
+      selector:
+        device:
+          integration: geekmagic_manager
+    file:
+      name: Firmware file
+      description: Path to the .bin, absolute or relative to the configuration folder. It must be in a folder Home Assistant is allowed to read (allowlist_external_dirs).
+      required: true
+      example: firmware/Ultra-V9.0.55.bin
+      selector:
+        text:
