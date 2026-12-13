@@ -1,14 +1,24 @@
+
 # GeekMagic Manager
 
-Home Assistant integration for GeekMagic SmallTV displays (Ultra, Pro and similar). Dashboards are rendered in Home Assistant and pushed to the display over HTTP, so the device needs no flashing. On top of that it lets you manage the device itself from Home Assistant.
-- The displays keep their stock firmware while Home Assistant renders every screen with Blitz(HTML/CSS) and pushes it over Wi-Fi.
-- Compatible with the SmallTV Ultra, SmallTV-PRO and Smart Weather Clock.
-- Widgets, layouts and themes based on geekmagic-hacs
-- A visual editor in the sidebar that previews exactly what the display will show, frame for frame.
-- Build a view once, share it across displays, and let them cycle through views automatically.
-- Automation-ready: brightness, sleep and the current view are all entities, geekmagic.notify puts alerts and camera snapshots on screen, and automations can add views to the rotation or take them out.
-- Check the firmware version and update it from Home Assistant, with night mode control included.
-- Install it through HACS as a custom repository.
+**Home Assistant dashboards on your GeekMagic display — no flashing required.**
+
+<img width="380" alt="GeekMagic display showing a Home Assistant dashboard" src="https://github.com/user-attachments/assets/ae68fc34-85c8-4bca-931a-8a5126bd3a94" />
+
+</div>
+
+Home Assistant renders each screen with Blitz (HTML/CSS) and pushes it over
+Wi-Fi to the stock firmware. Compatible with the **SmallTV Ultra**,
+**SmallTV-PRO** and **Smart Weather Clock**. Widgets, layouts and themes
+based on geekmagic-hacs.
+
+- Visual editor in the sidebar, with an exact preview of the display
+- Views shared between displays and cycled automatically
+- Brightness, sleep and current view as entities; `geekmagic.notify` for
+  alerts and camera snapshots
+- Firmware check/update and night mode from Home Assistant
+
+Install through HACS as a custom repository.
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 
