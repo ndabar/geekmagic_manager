@@ -21,7 +21,7 @@ Install through HACS as a custom repository.
 
 [![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 
-> **Status:** early version (0.2.4). Firmware upload is experimental and off by default.
+> **Status:** early version (0.2.5). Firmware upload is experimental and off by default.
 
 ## Device management
 
@@ -114,7 +114,7 @@ Detected automatically: SmallTV Ultra stock firmware, SmallTV-Pro stock firmware
 
 ## Releases
 
-Tag the commit with the manifest version (for example `v0.2.4`) and the release workflow publishes a GitHub release with the integration zipped. HACS offers tagged releases over the default branch.
+Tag the commit with the manifest version (for example `v0.2.5`) and the release workflow publishes a GitHub release with the integration zipped. HACS offers tagged releases over the default branch.
 
 ## License
 
