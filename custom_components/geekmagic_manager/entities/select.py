@@ -35,6 +35,8 @@ async def async_setup_entry(
         GeekMagicDisplaySelect(coordinator),
         GeekMagicRotationSelect(coordinator),
     ]
+    if coordinator.night_mode is not None:
+        entities.append(GeekMagicNightViewSelect(coordinator))
 
     async_add_entities(entities)
 
@@ -224,3 +226,55 @@ class GeekMagicRotationSelect(GeekMagicEntity, SelectEntity):
             self.hass.config_entries.async_update_entry(self.coordinator.entry, options=new_options)
             # Refresh display to apply rotation
             await self.coordinator.async_refresh_display()
+
+
+NIGHT_VIEW_KEEP_ROTATING = "Keep rotating"
+
+
+class GeekMagicNightViewSelect(GeekMagicEntity, SelectEntity):
+    """The view that stays on screen, not rotating, while night mode is on."""
+
+    _attr_name = "Night view"
+    _attr_icon = "mdi:pin"
+
+    def __init__(self, coordinator: GeekMagicCoordinator) -> None:
+        """Initialize night view select."""
+        super().__init__(coordinator, "night_view")
+
+    def _choices(self) -> list[tuple[str, str]]:
+        """Return ``(label, view id)`` for each view assigned to the display."""
+        store = self.coordinator.get_store()
+        if not store:
+            return []
+        choices: list[tuple[str, str]] = []
+        seen: dict[str, int] = {}
+        for view_id in self.coordinator.options.get("assigned_views", []):
+            view = store.get_view(view_id)
+            if not view:
+                continue
+            name = view.get("name", view_id)
+            seen[name] = seen.get(name, 0) + 1
+            # Two views may share a name: the second one gets a number.
+            label = name if seen[name] == 1 else f"{name} ({seen[name]})"
+            choices.append((label, view_id))
+        return choices
+
+    @property
+    def options(self) -> list[str]:
+        """Return "Keep rotating" and the display's views."""
+        return [NIGHT_VIEW_KEEP_ROTATING, *(label for label, _ in self._choices())]
+
+    @property
+    def current_option(self) -> str:
+        """Return the pinned view's name, or "Keep rotating"."""
+        view_id = self.coordinator.night_mode.view
+        for label, candidate in self._choices():
+            if candidate == view_id:
+                return label
+        return NIGHT_VIEW_KEEP_ROTATING
+
+    async def async_select_option(self, option: str) -> None:
+        """Choose the view to pin at night (applied at once if it is night)."""
+        view_id = dict(self._choices()).get(option)
+        await self.coordinator.night_mode.async_update(view=view_id)
+        self.async_write_ha_state()

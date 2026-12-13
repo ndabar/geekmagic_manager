@@ -1,10 +1,11 @@
-"""Experimental firmware upload for SmallTV Ultra with stock firmware.
+"""EXPERIMENTAL firmware upload for SmallTV Ultra with stock firmware.
 
 The stock Ultra serves an upload form at ``/update`` (``POST /update``,
 multipart, field ``update``). That route has been seen in a captured Ultra
 but not exercised by this integration, so this is opt-in:
 
-- the display's "Firmware update armed" switch (hidden by default) must be on,
+- the display's "Experimental firmware update armed" switch (hidden by default) must be on,
+  and the call must say it knows the feature is experimental,
   and any attempt, successful or not, switches it off again;
 - the file must look like an ESP firmware image and come from a folder Home
   Assistant may read;
@@ -51,7 +52,11 @@ def validate_firmware(data: bytes) -> None:
 
 
 async def async_upload_firmware(
-    hass: HomeAssistant, coordinator: GeekMagicCoordinator, file: str
+    hass: HomeAssistant,
+    coordinator: GeekMagicCoordinator,
+    file: str,
+    *,
+    experimental_confirmed: bool = False,
 ) -> None:
     """Flash ``file`` onto the display, after every safety check."""
     armed = coordinator.firmware_update_armed
@@ -59,10 +64,14 @@ async def async_upload_firmware(
     coordinator.firmware_update_armed = False
     coordinator.async_update_listeners()
 
+    if not experimental_confirmed:
+        raise ServiceValidationError(
+            "Firmware upload is experimental. Tick 'I understand this is experimental' to go ahead."
+        )
     if not armed:
         raise ServiceValidationError(
-            "Firmware update is not armed. Turn on this display's "
-            "'Firmware update armed' switch (enable the entity first), then retry."
+            "Experimental firmware update is not armed. Turn on this display's "
+            "'Experimental firmware update armed' switch (enable the entity first), then retry."
         )
     if coordinator.device.model != MODEL_ULTRA:
         raise ServiceValidationError(
@@ -88,7 +97,7 @@ async def async_upload_firmware(
     backup = await async_create_backup(hass, coordinator, label="pre_firmware")
     previous = coordinator.device.firmware_version
     _LOGGER.warning(
-        "Flashing %s (%d bytes) onto %s, now on %s; settings backup: %s",
+        "EXPERIMENTAL firmware upload: flashing %s (%d bytes) onto %s, now on %s; setup backup: %s",
         path.name,
         len(data),
         coordinator.device.host,
@@ -112,6 +121,6 @@ async def async_upload_firmware(
         "The display restarts by itself; its Firmware version sensor updates within "
         "a few minutes of it coming back. Settings backup: "
         f"`{backup.name}`.",
-        title="GeekMagic firmware upload",
+        title="GeekMagic firmware upload (experimental)",
         notification_id=f"{DOMAIN}_firmware_{coordinator.entry.entry_id}",
     )

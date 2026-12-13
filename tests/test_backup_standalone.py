@@ -43,10 +43,18 @@ async def _main():
         async_update=AsyncMock(),
     )
     coord = SimpleNamespace(
-        entry=entry, device=device, night_mode=night, async_set_raw_brightness=AsyncMock()
+        last_backup_time=None,
+        last_backup_file=None,
+        async_update_listeners=MagicMock(),
+        entry=entry,
+        device=device,
+        night_mode=night,
+        async_set_raw_brightness=AsyncMock(),
     )
 
     path = await bk.async_create_backup(hass, coord)
+    assert coord.last_backup_file == path.name and coord.last_backup_time is not None
+    coord.async_update_listeners.assert_called()
     data = json.loads(path.read_text())
     assert data["format"] == 1 and data["device_settings"]["/brt.json"] == {"brt": 70}
     assert data["device_settings"]["/album.json"] is None
@@ -60,6 +68,12 @@ async def _main():
     coord.async_set_raw_brightness.assert_awaited_with(70)
     night.async_update.assert_awaited()
     hass.config_entries.async_update_entry.assert_called()
+
+    # A safety copy does not count as "the last backup"; a restart finds it again.
+    assert coord.last_backup_file == path.name
+    coord.last_backup_file = coord.last_backup_time = None
+    await bk.async_load_last_backup(hass, coord)
+    assert coord.last_backup_file == path.name and coord.last_backup_time is not None
 
     # Without a file name the newest regular backup is used, never a safety copy.
     assert await bk.async_latest_backup(hass, coord) == path.name

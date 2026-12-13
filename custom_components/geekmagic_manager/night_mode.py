@@ -33,17 +33,19 @@ KEY_ENABLED = "enabled"
 KEY_START = "start"
 KEY_END = "end"
 KEY_BRIGHTNESS = "brightness"
+KEY_VIEW = "view"
 KEY_APPLIED = "applied"
 KEY_DAY_BRIGHTNESS = "day_brightness"
 
 # Settings a backup carries and a restore may set (the rest is runtime state).
-SETTING_KEYS = (KEY_ENABLED, KEY_START, KEY_END, KEY_BRIGHTNESS)
+SETTING_KEYS = (KEY_ENABLED, KEY_START, KEY_END, KEY_BRIGHTNESS, KEY_VIEW)
 
 DEFAULTS: dict[str, Any] = {
     KEY_ENABLED: False,
     KEY_START: "22:00:00",
     KEY_END: "07:00:00",
     KEY_BRIGHTNESS: 10,
+    KEY_VIEW: None,
     KEY_APPLIED: False,
     KEY_DAY_BRIGHTNESS: None,
 }
@@ -94,6 +96,11 @@ class NightMode:
         return int(self._data[KEY_BRIGHTNESS])
 
     @property
+    def view(self) -> str | None:
+        """Return the id of the view pinned during night, or None to keep rotating."""
+        return self._data[KEY_VIEW] or None
+
+    @property
     def settings(self) -> dict[str, Any]:
         """Return the user-facing settings (what a backup keeps)."""
         return {key: self._data[key] for key in SETTING_KEYS}
@@ -130,6 +137,8 @@ class NightMode:
                 raise ValueError(f"Unknown night mode setting: {key}")
             if key in (KEY_START, KEY_END) and isinstance(raw, time):
                 self._data[key] = raw.isoformat()
+            elif key == KEY_VIEW:
+                self._data[key] = str(raw) if raw else None
             elif key == KEY_ENABLED:
                 self._data[key] = bool(raw)
             elif key == KEY_BRIGHTNESS:
@@ -145,7 +154,7 @@ class NightMode:
         await self.async_evaluate()
 
     async def async_evaluate(self) -> None:
-        """Dim or restore the display so it matches the schedule."""
+        """Dim or restore the display, and pin or free its view, to match the schedule."""
         async with self._lock:
             coordinator = self._coordinator
             # A display the user put to sleep stays asleep.
@@ -153,21 +162,46 @@ class NightMode:
                 return
             want_night = self.enabled and self.in_window(dt_util.now().time())
             applied = bool(self._data[KEY_APPLIED])
+            changed = False
             try:
                 if want_night and not applied:
-                    self._data[KEY_DAY_BRIGHTNESS] = coordinator.device_brightness_percent
+                    day = coordinator.device_brightness_percent
                     await coordinator.async_set_brightness(self.brightness)
+                    self._data[KEY_DAY_BRIGHTNESS] = day
                     self._data[KEY_APPLIED] = True
+                    changed = True
                 elif not want_night and applied:
                     day = self._data[KEY_DAY_BRIGHTNESS]
                     if day is not None:
                         await coordinator.async_set_brightness(day)
                     self._data[KEY_APPLIED] = False
                     self._data[KEY_DAY_BRIGHTNESS] = None
-                else:
-                    return
+                    changed = True
             except Exception as err:  # device offline or rebooting: retry next tick
                 _LOGGER.debug("Night mode could not reach %s: %s", coordinator.device.host, err)
                 return
-            await self._store.async_save(self._data)
-            coordinator.async_update_listeners()
+            if changed:
+                await self._store.async_save(self._data)
+            await self._async_sync_view()
+            if changed:
+                coordinator.async_update_listeners()
+
+    async def _async_sync_view(self) -> None:
+        """Pin the night view while it is night, free View Cycling otherwise.
+
+        Runs every tick, so it also re-pins after a restart of Home Assistant
+        and follows a change of the chosen view, without touching brightness.
+        """
+        coordinator = self._coordinator
+        wanted = self.view if self._data[KEY_APPLIED] else None
+        if wanted == coordinator.night_view_id:
+            return
+        try:
+            if wanted is None:
+                await coordinator.async_release_night_view()
+            else:
+                await coordinator.async_hold_night_view(wanted)
+        except Exception as err:  # view removed, or display unreachable: night goes on without it
+            _LOGGER.debug(
+                "Night mode could not set the view on %s: %s", coordinator.device.host, err
+            )

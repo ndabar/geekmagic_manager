@@ -20,7 +20,8 @@ PANEL_NAME = "geekmagic-manager-panel"
 PANEL_TITLE = "GeekMagic Manager"
 PANEL_ICON = "mdi:monitor-dashboard"
 PANEL_URL_PATH = "geekmagic_manager"
-PANEL_MODULE_URL_BASE = "/geekmagic_manager_panel/geekmagic-manager-panel.js"
+PANEL_STATIC_URL = "/geekmagic_manager_panel"
+PANEL_MODULE_URL_BASE = f"{PANEL_STATIC_URL}/geekmagic-manager-panel.js"
 
 # Frontend files location
 FRONTEND_DIR = Path(__file__).parent / "frontend" / "dist"
@@ -89,7 +90,7 @@ async def async_register_panel(hass: HomeAssistant) -> bool:
         if hasattr(hass, "http") and hass.http is not None:
             paths = [
                 StaticPathConfig(
-                    url_path="/geekmagic_panel",
+                    url_path=PANEL_STATIC_URL,
                     path=str(FRONTEND_DIR),
                     cache_headers=False,  # Disable caching during development
                 )

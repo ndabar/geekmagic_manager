@@ -49,6 +49,10 @@ class GeekMagicEntity(CoordinatorEntity["GeekMagicCoordinator"]):
             manufacturer="GeekMagic",
             model=self._device_model_name,
         )
+        base_url = getattr(self.coordinator.device, "base_url", None)
+        if isinstance(base_url, str) and base_url:
+            # "Visit" on the device page opens the display's own web page.
+            device_info["configuration_url"] = base_url
         capabilities = getattr(self.coordinator.device, "capabilities", None)
         firmware_version = (
             getattr(capabilities, "firmware_version", None)

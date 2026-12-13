@@ -6,6 +6,7 @@ Uses Home Assistant's built-in Store class for persistence.
 
 from __future__ import annotations
 
+import copy
 import logging
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -138,6 +139,22 @@ class GeekMagicStore:
         await self.async_save()
         _LOGGER.debug("Created view %s: %s", view_id, name)
         return view_id
+
+    async def async_import_views(self, views: dict[str, dict[str, Any]]) -> tuple[int, int]:
+        """Add views that keep their ids; ones already here are left alone.
+
+        Returns how many views were added and how many were skipped.
+        """
+        present = self._data.setdefault("views", {})
+        added = 0
+        for view_id, view in views.items():
+            if view_id in present:
+                continue
+            present[view_id] = copy.deepcopy(view)
+            added += 1
+        if added:
+            await self.async_save()
+        return added, len(views) - added
 
     async def async_update_view(
         self,

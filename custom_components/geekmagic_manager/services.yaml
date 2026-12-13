@@ -148,8 +148,8 @@ set_view_cycling:
         boolean:
 
 backup_settings:
-  name: Back up settings
-  description: Saves a display's settings (what it reports, this integration's options for it, and night mode) to a JSON file in the geekmagic_manager_backups folder of your Home Assistant configuration.
+  name: Back up GeekMagic Manager setup
+  description: Saves the GeekMagic Manager setup of a display (this integration's options for it, night mode, and what the display reports) to a JSON file in the geekmagic_manager_backups folder of your Home Assistant configuration. This is NOT a backup of the display's firmware.
   fields:
     device_id:
       name: Device
@@ -160,8 +160,8 @@ backup_settings:
           integration: geekmagic_manager
 
 restore_settings:
-  name: Restore settings
-  description: Restores a display from a backup file made by Back up settings. Brightness, night mode and this integration's options are restored.
+  name: Restore GeekMagic Manager setup
+  description: Restores the GeekMagic Manager setup of a display from a file made by Back up GeekMagic Manager setup (brightness, night mode and this integration's options). It does not restore firmware.
   fields:
     device_id:
       name: Device
@@ -179,8 +179,8 @@ restore_settings:
         text:
 
 upload_firmware:
-  name: Upload firmware (experimental)
-  description: Flashes a firmware .bin from your Home Assistant configuration folder onto an SmallTV Ultra with stock firmware. A wrong or interrupted firmware can leave the display unusable. Turn on the display's "Firmware update armed" switch first (it is hidden by default and switches itself off after one attempt); a safety backup is saved before the upload.
+  name: Upload firmware (EXPERIMENTAL)
+  description: EXPERIMENTAL. Flashes a firmware .bin from your Home Assistant configuration folder onto a SmallTV Ultra with stock firmware. A wrong or interrupted firmware can leave the display unusable, and a GeekMagic Manager setup backup does not restore firmware. Turn on the display's "Experimental firmware update armed" switch first (it is hidden by default and switches itself off after one attempt).
   fields:
     device_id:
       name: Device
@@ -196,3 +196,29 @@ upload_firmware:
       example: firmware/Ultra-V9.0.55.bin
       selector:
         text:
+    experimental_confirmed:
+      name: I understand this is experimental
+      description: Required. Firmware upload is experimental and can leave the display unusable.
+      required: true
+      default: false
+      selector:
+        boolean:
+
+import_views:
+  name: Import views
+  description: Copies the views you made with another GeekMagic integration into this one, keeping their ids. Nothing is changed or removed in the other integration. A display that has the same address as one of the other integration's displays, and no views yet, also gets the same views, skipped views and cycle interval.
+  fields:
+    source_domain:
+      name: Other integration
+      description: The domain of the integration to copy from. The default is the usual GeekMagic integration.
+      default: geekmagic
+      required: false
+      selector:
+        text:
+    copy_assignments:
+      name: Assign views to matching displays
+      description: Also give each display the views its twin (same address) showed.
+      default: true
+      required: false
+      selector:
+        boolean:

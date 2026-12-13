@@ -272,7 +272,7 @@ class GeekMagicNightModeSwitch(GeekMagicEntity, SwitchEntity):
 class GeekMagicFirmwareArmSwitch(GeekMagicEntity, SwitchEntity):
     """Arms one firmware upload. Hidden by default; never survives a restart."""
 
-    _attr_name = "Firmware update armed"
+    _attr_name = "Experimental firmware update armed"
     _attr_icon = "mdi:shield-alert-outline"
     _attr_entity_category = EntityCategory.CONFIG
     _attr_entity_registry_enabled_default = False

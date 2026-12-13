@@ -1,14 +1,17 @@
-"""Backup and restore of a display's settings.
+"""Backup and restore of a display's GeekMagic Manager setup.
 
-A backup is one JSON file in ``<config>/geekmagic_manager_backups/``. It holds
-what the display itself reports (kept as a record), plus the settings this
-integration manages for it: its options (views, layout, ...) and night mode.
+This is NOT a backup of the display's firmware: nothing is read from or written
+to the device's flash. A backup is one JSON file in
+``<config>/geekmagic_manager_backups/``. It holds what the display itself reports
+(kept as a record), plus the settings this integration manages for it: its
+options (views, layout, ...) and night mode.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -92,7 +95,11 @@ async def async_create_backup(
         target.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
 
     await hass.async_add_executor_job(_write)
-    _LOGGER.info("Saved settings backup of %s to %s", device.host, target)
+    _LOGGER.info("Saved setup backup of %s to %s", device.host, target)
+    if label is None:
+        coordinator.last_backup_time = now
+        coordinator.last_backup_file = filename
+        coordinator.async_update_listeners()
     return target
 
 
@@ -116,6 +123,26 @@ async def async_latest_backup(hass: HomeAssistant, coordinator: GeekMagicCoordin
         if name.startswith(prefix) and stem[len(prefix) :].replace("_", "").isdigit():
             return name
     return None
+
+
+def _time_from_name(name: str) -> datetime | None:
+    """Read the moment a backup was made from its file name."""
+    match = re.search(r"_(\d{8})_(\d{6})(?:_[a-z_]+)?\.json$", name)
+    if match is None:
+        return None
+    try:
+        made = datetime.strptime(f"{match[1]}{match[2]}", "%Y%m%d%H%M%S")  # noqa: DTZ007
+    except ValueError:
+        return None
+    return made.replace(tzinfo=dt_util.DEFAULT_TIME_ZONE)
+
+
+async def async_load_last_backup(hass: HomeAssistant, coordinator: GeekMagicCoordinator) -> None:
+    """Remember the newest backup already on disk (after a restart)."""
+    name = await async_latest_backup(hass, coordinator)
+    if name is not None:
+        coordinator.last_backup_file = name
+        coordinator.last_backup_time = _time_from_name(name)
 
 
 async def async_restore_backup(

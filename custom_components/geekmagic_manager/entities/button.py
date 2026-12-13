@@ -36,6 +36,7 @@ async def async_setup_entry(
         GeekMagicPreviousScreenButton(coordinator),
     ]
     entities.append(GeekMagicBackupButton(coordinator))
+    entities.append(GeekMagicFirmwarePageButton(coordinator))
     if coordinator.device.capabilities.supports_reboot:
         entities.append(GeekMagicRebootButton(coordinator))
 
@@ -115,7 +116,7 @@ class GeekMagicRebootButton(GeekMagicEntity, ButtonEntity):
 class GeekMagicBackupButton(GeekMagicEntity, ButtonEntity):
     """Button that saves a backup of the display's settings."""
 
-    _attr_name = "Backup settings"
+    _attr_name = "Backup GeekMagic Manager setup"
     _attr_icon = "mdi:content-save-cog"
     _attr_entity_category = EntityCategory.CONFIG
 
@@ -128,7 +129,34 @@ class GeekMagicBackupButton(GeekMagicEntity, ButtonEntity):
         path = await async_create_backup(self.hass, self.coordinator)
         persistent_notification.async_create(
             self.hass,
-            f"Settings of {self.coordinator.entry.title} saved to `{path}`.",
-            title="GeekMagic backup",
+            f"The GeekMagic Manager setup of {self.coordinator.entry.title} was saved to "
+            f"`{path}`.\n\nThis is a copy of the settings this integration keeps for the "
+            "display (views, options, night mode). It is not a backup of the display's firmware.",
+            title="GeekMagic Manager setup backup",
             notification_id=f"{DOMAIN}_backup_{self.coordinator.entry.entry_id}",
+        )
+
+
+class GeekMagicFirmwarePageButton(GeekMagicEntity, ButtonEntity):
+    """Shows the link to the display's own, official firmware update page."""
+
+    _attr_name = "Show official firmware update page"
+    _attr_icon = "mdi:update"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: GeekMagicCoordinator) -> None:
+        """Initialize firmware page button."""
+        super().__init__(coordinator, "firmware_update_page")
+
+    async def async_press(self) -> None:
+        """Post a notification with the link (this integration does not flash anything)."""
+        url = f"{self.coordinator.device.base_url}/update"
+        persistent_notification.async_create(
+            self.hass,
+            f"[Open the official update page of {self.coordinator.entry.title}]({url})\n\n"
+            "This is the display's own firmware page, from the manufacturer's firmware: "
+            "choose the firmware file there and let the display restart by itself. "
+            "Back up the GeekMagic Manager setup first if you want to keep your options.",
+            title="GeekMagic firmware update page",
+            notification_id=f"{DOMAIN}_update_page_{self.coordinator.entry.entry_id}",
         )

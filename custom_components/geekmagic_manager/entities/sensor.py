@@ -15,10 +15,13 @@ from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfInformation
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from ..backup import backup_dir
 from ..const import DOMAIN
 from .base import GeekMagicEntity
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from ..coordinator import GeekMagicCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +41,7 @@ async def async_setup_entry(
         GeekMagicStorageFreeSensor(coordinator),
         GeekMagicFirmwareSensor(coordinator),
         GeekMagicNetworkAddressSensor(coordinator),
+        GeekMagicLastBackupSensor(coordinator),
     ]
 
     async_add_entities(entities)
@@ -150,3 +154,37 @@ class GeekMagicNetworkAddressSensor(GeekMagicEntity, SensorEntity):
     def native_value(self) -> str:
         """Return the host the integration talks to."""
         return self.coordinator.device.host
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str]:
+        """Return the display's web page and its official firmware update page."""
+        base_url = self.coordinator.device.base_url
+        return {"web_page": base_url, "firmware_update_page": f"{base_url}/update"}
+
+
+class GeekMagicLastBackupSensor(GeekMagicEntity, SensorEntity):
+    """When the GeekMagic Manager setup of this display was last backed up."""
+
+    _attr_name = "Last setup backup"
+    _attr_icon = "mdi:content-save-check"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: GeekMagicCoordinator) -> None:
+        """Initialize last backup sensor."""
+        super().__init__(coordinator, "last_setup_backup")
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return when the newest setup backup was made, if there is one."""
+        return self.coordinator.last_backup_time
+
+    @property
+    def extra_state_attributes(self) -> dict[str, str] | None:
+        """Return the backup's file name and the folder it is in."""
+        if self.coordinator.last_backup_file is None:
+            return None
+        return {
+            "file": self.coordinator.last_backup_file,
+            "folder": str(backup_dir(self.hass)),
+        }

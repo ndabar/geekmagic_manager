@@ -14,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.importlib import async_import_module
 
+from .backup import async_load_last_backup
 from .const import CONF_FIRMWARE_VERSION, CONF_MODEL_NAME, CONF_PROFILE_ID, DOMAIN
 from .coordinator import GeekMagicCoordinator
 from .device import GeekMagicDevice
@@ -226,6 +227,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator.night_mode = night_mode
     await night_mode.async_setup()
     entry.async_on_unload(night_mode.async_shutdown)
+    await async_load_last_backup(hass, coordinator)
 
     # Set up options update listener
     entry.async_on_unload(entry.add_update_listener(async_options_update_listener))

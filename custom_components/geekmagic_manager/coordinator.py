@@ -173,7 +173,14 @@ class GeekMagicCoordinator(DataUpdateCoordinator):
         self.night_mode: NightMode | None = None
         # Firmware flashing is one-shot: armed on purpose, disarmed by any attempt
         # and by a restart (never persisted).
+        # Night mode can pin one view: View Cycling pauses, nothing is saved.
+        self._cycling_paused: bool = False
+        self._night_view_id: str | None = None
+        self._night_return_view: str | None = None
         self.firmware_update_armed: bool = False
+        # Latest setup backup of this display (set by backup.py), shown by a sensor.
+        self.last_backup_time: datetime | None = None
+        self.last_backup_file: str | None = None
         self._last_identity_poll: float = time.time()
         self._identity_poll_interval: float = 600  # 10 minutes
         self._last_brightness_poll: float = 0  # Timestamp of last brightness poll
@@ -586,6 +593,45 @@ class GeekMagicCoordinator(DataUpdateCoordinator):
     def held_view_id(self) -> str | None:
         """The view a timed ``show_view`` holds on screen, if any."""
         return self._hold.view_id if self._hold else None
+
+    @property
+    def night_view_id(self) -> str | None:
+        """The view night mode pinned on screen, if any."""
+        return self._night_view_id
+
+    async def async_hold_night_view(self, view_id: str) -> None:
+        """Show ``view_id`` and stop View Cycling until ``async_release_night_view``.
+
+        Nothing is written to the options, so the View Cycling switch and its
+        interval are untouched and cycling picks up again by itself.
+        """
+        if self._night_view_id is None:
+            # Where to go back to: only a view the display was cycling or showing.
+            self._night_return_view = self.current_view_id
+        self.cancel_hold()
+        await self.async_show_view(view_id)
+        self._cycling_paused = True
+        self._night_view_id = view_id
+        self.async_update_listeners()
+
+    async def async_release_night_view(self) -> None:
+        """Let View Cycling run again and go back to the view shown before night."""
+        if not self._cycling_paused:
+            return
+        pinned, previous = self._night_view_id, self._night_return_view
+        self._cycling_paused = False
+        self._night_view_id = None
+        self._night_return_view = None
+        self._last_screen_change = time.time()
+        # Only if nobody picked another view in the meantime.
+        if (
+            previous is not None
+            and previous != pinned
+            and previous in self._view_ids
+            and self.current_view_id == pinned
+        ):
+            await self.async_show_view_index(self._view_ids.index(previous))
+        self.async_update_listeners()
 
     def cancel_hold(self) -> None:
         """Forget a timed ``show_view``: no return, cycling resumes."""
@@ -1078,6 +1124,9 @@ class GeekMagicCoordinator(DataUpdateCoordinator):
                 # A built-in is one stop of the rotation: with no other view
                 # cycling, it hands back to the one that does.
                 target = self._current_screen
+            if self._cycling_paused:
+                # Night mode pinned a view: it stays until released.
+                target = None
             if cycle_interval > 0 and target is not None:
                 now = time.time()
                 if now - self._last_screen_change >= cycle_interval - CYCLE_DEADLINE_SLACK:

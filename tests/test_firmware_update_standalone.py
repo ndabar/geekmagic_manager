@@ -45,10 +45,12 @@ def _setup(tmp_path: Path, *, armed=True, model=MODEL_ULTRA, content=GOOD, allow
     return hass, coordinator, firmware
 
 
-async def _run(hass, coordinator, file, monkeypatch):
+async def _run(hass, coordinator, file, monkeypatch, confirmed=True):
     monkeypatch.setattr(fw, "async_create_backup", AsyncMock(return_value=Path("b.json")))
     monkeypatch.setattr(fw.persistent_notification, "async_create", MagicMock())
-    return await fw.async_upload_firmware(hass, coordinator, str(file))
+    return await fw.async_upload_firmware(
+        hass, coordinator, str(file), experimental_confirmed=confirmed
+    )
 
 
 async def test_upload_needs_the_switch_and_always_disarms(tmp_path, monkeypatch) -> None:
@@ -88,3 +90,11 @@ async def test_failed_upload_closes_the_restart_window(tmp_path, monkeypatch) ->
     with pytest.raises(HomeAssistantError):
         await _run(hass, coordinator, firmware, monkeypatch)
     coordinator.cancel_expected_restart.assert_called_once()
+
+
+async def test_upload_needs_the_experimental_confirmation(tmp_path, monkeypatch) -> None:
+    hass, coordinator, firmware = _setup(tmp_path)
+    with pytest.raises(ServiceValidationError, match="experimental"):
+        await _run(hass, coordinator, firmware, monkeypatch, confirmed=False)
+    coordinator.device.transport.post_file.assert_not_called()
+    assert coordinator.firmware_update_armed is False

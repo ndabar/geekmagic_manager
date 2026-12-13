@@ -26,6 +26,7 @@ from .backup import async_create_backup, async_restore_backup
 from .const import CONF_SKIPPED_VIEWS, DOMAIN
 from .coordinator import CONF_ASSIGNED_VIEWS, GeekMagicCoordinator
 from .firmware_update import async_upload_firmware
+from .import_views import DEFAULT_SOURCE_DOMAIN, async_import_views
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -42,6 +43,7 @@ SERVICE_SET_VIEW_CYCLING = "set_view_cycling"
 SERVICE_BACKUP_SETTINGS = "backup_settings"
 SERVICE_RESTORE_SETTINGS = "restore_settings"
 SERVICE_UPLOAD_FIRMWARE = "upload_firmware"
+SERVICE_IMPORT_VIEWS = "import_views"
 
 _DEVICES = vol.All(cv.ensure_list, [cv.string])
 
@@ -54,10 +56,18 @@ RESTORE_SCHEMA = vol.Schema(
     }
 )
 
+IMPORT_VIEWS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("source_domain", default=DEFAULT_SOURCE_DOMAIN): cv.string,
+        vol.Optional("copy_assignments", default=True): cv.boolean,
+    }
+)
+
 UPLOAD_FIRMWARE_SCHEMA = vol.Schema(
     {
         vol.Required("device_id"): _DEVICES,
         vol.Required("file"): cv.string,
+        vol.Required("experimental_confirmed"): cv.boolean,
     }
 )
 
@@ -266,9 +276,21 @@ def async_register_services(hass: HomeAssistant) -> None:
             restored[entry.title] = {"restored": done, "safety_backup": safety}
         return {"restored": restored}
 
+    async def import_views(call: ServiceCall) -> dict[str, Any]:
+        return await async_import_views(
+            hass,
+            call.data["source_domain"],
+            copy_assignments=call.data["copy_assignments"],
+        )
+
     async def upload_firmware(call: ServiceCall) -> None:
         for entry in _entries(hass, call.data["device_id"]):
-            await async_upload_firmware(hass, _coordinator(hass, entry), call.data["file"])
+            await async_upload_firmware(
+                hass,
+                _coordinator(hass, entry),
+                call.data["file"],
+                experimental_confirmed=call.data["experimental_confirmed"],
+            )
 
     for name, handler, schema in (
         (SERVICE_ADD_VIEW_TO_ROTATION, add_view_to_rotation, ROTATION_SCHEMA),
@@ -287,4 +309,11 @@ def async_register_services(hass: HomeAssistant) -> None:
         )
     hass.services.async_register(
         DOMAIN, SERVICE_UPLOAD_FIRMWARE, upload_firmware, schema=UPLOAD_FIRMWARE_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_IMPORT_VIEWS,
+        import_views,
+        schema=IMPORT_VIEWS_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
